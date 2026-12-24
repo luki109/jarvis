@@ -17,7 +17,7 @@ function deferredReply() {
     type: 5,
     data: { flags: 64 },
   });
-};
+}
 
 async function editReply(interaction, content) {
   const url =
@@ -58,37 +58,7 @@ async function askGemini(question, memories) {
   let model = process.env.GEMINI_MODEL;
 
   if (!model) {
-    const modelsResponse = await fetch(
-      `${baseUrl}/models?pageSize=100`,
-      {
-        headers,
-        signal: AbortSignal.timeout(5000),
-      }
-    );
-
-    if (!modelsResponse.ok) {
-      throw new Error('Gemini models: ' + modelsResponse.status);
-    }
-
-    const modelsData = await modelsResponse.json();
-
-    const availableModels = (modelsData.models ?? [])
-      .filter(m =>
-        m.supportedGenerationMethods?.includes('generateContent') &&
-        /gemini.*flash/.test(m.name) &&
-        !/preview|experimental|exp-|image|audio|tts|robotics/.test(m.name)
-      );
-
-    const selected =
-      availableModels.find(m => /flash-lite$/.test(m.name)) ??
-      availableModels.find(m => /flash$/.test(m.name)) ??
-      availableModels[0];
-
-    if (!selected) {
-      throw new Error('No compatible Gemini model found');
-    }
-
-    model = selected.name;
+    throw new Error('GEMINI_MODEL missing');
   }
 
   if (!model.startsWith('models/')) {
@@ -100,6 +70,8 @@ async function askGemini(question, memories) {
     date: memory.created_at,
     text: memory.note,
   }));
+
+  console.log('Jarvis: Starting Gemini request', model);
 
   const result = await fetch(
     `${baseUrl}/${model}:generateContent`,
@@ -133,16 +105,22 @@ Halte deine Antwort unter 1800 Zeichen.`
         generationConfig: {
           temperature: 0.3,
           maxOutputTokens: 2048,
-            thinkingConfig: {
-    thinkingLevel: 'LOW',
-  },
-    },
-     signal: AbortSignal.timeout(60000),
+          thinkingConfig: {
+            thinkingLevel: 'LOW',
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(60000),
     }
   );
 
   if (!result.ok) {
-    throw new Error('Gemini API: ' + result.status);
+    const errorData = await result.json().catch(() => null);
+    const status = errorData?.error?.status ?? 'UNKNOWN';
+
+    throw new Error(
+      'Gemini API: ' + result.status + ' ' + status
+    );
   }
 
   const data = await result.json();
@@ -152,6 +130,8 @@ Halte deine Antwort unter 1800 Zeichen.`
     .map(part => part.text ?? '')
     .join('')
     .trim();
+
+  console.log('Jarvis: Gemini request completed');
 
   return answer || 'Ich konnte keine Antwort erstellen.';
 }
@@ -234,6 +214,8 @@ async function handleMemory(interaction) {
 
   waitUntil((async () => {
     try {
+      console.log('Jarvis: Loading memories');
+
       const result = await fetch(url, {
         headers: { apikey: apiKey },
         signal: AbortSignal.timeout(5000),
@@ -252,6 +234,8 @@ async function handleMemory(interaction) {
         );
         return;
       }
+
+      console.log('Jarvis: Memories loaded', memories.length);
 
       const answer = await askGemini(text, memories);
       await editReply(interaction, answer);
