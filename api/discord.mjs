@@ -17,7 +17,7 @@ function deferredReply() {
     type: 5,
     data: { flags: 64 },
   });
-}
+};
 
 async function editReply(interaction, content) {
   const url =
