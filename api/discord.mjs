@@ -133,9 +133,11 @@ Halte deine Antwort unter 1800 Zeichen.`
         generationConfig: {
           temperature: 0.3,
           maxOutputTokens: 2048,
-        },
-      }),
-      signal: AbortSignal.timeout(20000),
+            thinkingConfig: {
+    thinkingLevel: 'LOW',
+  },
+    },
+     signal: AbortSignal.timeout(60000),
     }
   );
 
