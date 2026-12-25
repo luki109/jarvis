@@ -703,6 +703,91 @@ async function handleMemory(interaction) {
 
   waitUntil((async () => {
     try {
+            let directDecision = null;
+
+      // Nächsten Termin ohne Gemini abrufen.
+      if (
+        /^(wann ist mein nächster termin|nächster termin|zeige mir meinen nächsten termin)[?!.]*$/iu.test(text)
+      ) {
+        directDecision = {
+          action: 'list_events',
+          next_only: true,
+        };
+      }
+
+      // Eindeutige Terminanweisungen direkt verarbeiten.
+      const directEvent = text.match(
+        /^speichere am\s+(\d{1,2})\.\s*(\d{1,2}|[a-zäöü]+)\.?\s*(\d{4})\s+um\s+(\d{1,2})(?::(\d{2}))?\s+uhr\s+einen termin mit dem titel\s+(.+)$/iu
+      );
+
+      if (directEvent) {
+        const months = {
+          januar: 1,
+          jänner: 1,
+          februar: 2,
+          märz: 3,
+          april: 4,
+          mai: 5,
+          juni: 6,
+          juli: 7,
+          august: 8,
+          september: 9,
+          oktober: 10,
+          november: 11,
+          dezember: 12,
+        };
+
+        const monthText = directEvent[2].toLowerCase();
+
+        const month = /^\d+$/.test(monthText)
+          ? Number(monthText)
+          : months[monthText] ?? 0;
+
+        directDecision = {
+          action: 'create_event',
+          title: directEvent[6].trim(),
+          event_date:
+            directEvent[3] + '-' +
+            String(month).padStart(2, '0') + '-' +
+            directEvent[1].padStart(2, '0'),
+          event_time:
+            directEvent[4].padStart(2, '0') + ':' +
+            (directEvent[5] || '00'),
+          description: null,
+          location: null,
+        };
+      }
+
+      if (directDecision) {
+        console.log(
+          'Jarvis: Direct calendar action',
+          directDecision.action
+        );
+
+        let answer;
+
+        try {
+          answer = await calendarAction(
+            userId,
+            directDecision,
+            viennaNow(),
+            interaction.id
+          );
+        } catch (error) {
+          console.error(
+            'Jarvis direct calendar error:',
+            error.message
+          );
+
+          answer = directDecision.action === 'create_event'
+            ? 'Speicherung nicht bestätigt. Bitte überprüfe deinen Kalender.'
+            : 'Ich konnte deinen Kalender gerade nicht abrufen.';
+        }
+
+        await editReply(interaction, answer);
+        return;
+      }
+
       console.log('Jarvis: Loading memories');
 
       const result = await fetch(url, {
