@@ -335,7 +335,7 @@ GRENZEN:
             })
           }]
         }],
-        tools: calendarTools,
+        // tools: calendarTools,
         generationConfig: {
           temperature: 0.3,
           maxOutputTokens: 2048,
